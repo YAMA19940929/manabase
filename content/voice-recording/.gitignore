@@ -1,0 +1,8 @@
+# Voice recordings are personal data; never commit them (this repo is public).
+*.wav
+*.m4a
+*.mp3
+*.flac
+*.ogg
+*.webm
+*.zip
