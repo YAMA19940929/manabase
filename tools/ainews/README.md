@@ -9,8 +9,8 @@ note のAIニュース記事(ChatGPTの添削とClaudeの校正が済んだも�
 |---|---|
 | Claude(1回目) | 材料を選び、台本の初稿を書いて Jetpost の「台本ノート」に置き、ChatGPT に添削を頼む |
 | ChatGPT | 台本ノートのチャットで添削する |
-| Claude(2回目) | 添削を反映して動画を作り、点検して台本ノートに載せ、オーナーに通知する |
-| オーナー | 「のらぬっこ」にアップロードして公開する |
+| Claude(2回目) | 添削を反映して動画を作り、点検して「のらぬっこ」に非公開でアップロードし、オーナーに通知する |
+| オーナー | YouTube Studio で確認して、公開する |
 
 定期タスク「毎晩のAIニュース動画(のらぬっこ)」が毎晩2回(18:41 と 21:41、日本時間)動き、毎回、1回目と2回目の
 両方の条件を調べて、当てはまる方を行う。
@@ -52,16 +52,32 @@ note のAIニュース記事(ChatGPTの添削とClaudeの校正が済んだも�
    ```
 4. **点検する。** `python3 .claude/skills/critique/subcheck.py <srt>`、
    `python3 .claude/skills/yt-package/title.py --title "<タイトル>"`。台本の事実が記事と食い違っていないかも読み直す。
-5. **渡す。** `upload_media` で MP4 を上げ、台本ノートに動画・アップロードの手順・最終のタイトル/説明欄/タグ
-   (それぞれコードブロック)・採用した添削と見送った添削(理由つき)を書き足す。
+5. **「のらぬっこ」に非公開でアップロードする**(2026-12-07 オーナー指示)。
+   - Windsor.ai の `upload_video` は、誰でも見られる URL から動画を取ってくる。そこで MP4 を
+     `content/ainews-videos/ainews_<日付>.mp4` に置いて、**そのセッションの作業ブランチ**にコミットして push する
+     (`main` には入れない。PR も作らない)。URL は
+     `https://raw.githubusercontent.com/YAMA19940929/manabase/<コミットのSHA>/content/ainews-videos/ainews_<日付>.mp4`。
+     curl で 200 が返ることを確かめてから使う。
+   - Windsor.ai の `execute_action`(connector: youtube、action: upload_video)で、**account は 116220
+     (のらぬっこ、noranukko@gmail.com)**。113419 は Teacher YAMA なので使わない。
+     params は video_url、title、description、tags、`made_for_kids: false`、`privacy_status: "private"`、
+     `category_id: "28"`(科学と技術)。
+   - push や upload_video に失敗したときは、前の方法に戻す:`upload_media` で MP4 を台本ノートに載せ、
+     アップロードの手順を書いて、オーナーにアップロードしてもらう。
+6. **台本ノートに書き足す。** YouTube の動画リンク(と Studio の編集リンク
+   `https://studio.youtube.com/video/<動画ID>/edit`)、最終のタイトル/説明欄/タグ、採用した添削と見送った添削(理由つき)。
    形は 2026-11-21版のノート(https://www.jetpost.com/notes/3cahoxrqjx/ai-2026-11-21)にそろえる。
-6. **知らせる。** 台本ノートに `add_comment`(notify: true)で「<日付>版のAIニュース動画(○秒)のアップロード準備が
-   できました」と書く。ChatGPT にも、台本ノートのチャットで「反映しました(採用・見送りはノートに記載)」と伝える。
+7. **知らせる。** 台本ノートに `add_comment`(notify: true)で「<日付>版のAIニュース動画(○秒)を、のらぬっこに
+   非公開でアップロードしました。確認して公開してください:<Studio の編集リンク>」と書く。ChatGPT にも、台本ノートの
+   チャットで「反映しました(採用・見送りはノートに記載)」と伝える。
    材料の下書きノートに「動画準備完了(Claude、日付):<台本ノートのリンク>」と書く。
 
 ## 守ること
-- Claude は YouTube にアップロードも公開もしない。note にも投稿しない。アップロードと公開はオーナーがする。
-- ノートをオーナー以外に共有しない。MP4 はリポジトリにコミットしない。
+- **公開はオーナーがする。** Claude は非公開(private)でアップロードするところまで。公開・限定公開にはしない。
+  note にも投稿しない。
+- Teacher YAMA(account 113419)には上げない。
+- ノートをオーナー以外に共有しない。MP4 は `main` に入れない(作業ブランチにだけ置く)。
+- 声の録音データ・声のモデルは、リポジトリに絶対に置かない(このリポジトリは公開)。
 
 ## ファイル
 - `digest.py` … 台本 JSON から MP4・SRT・`youtube.md` を作る
