@@ -1,0 +1,6 @@
+# Vercel に公開するのは index.html だけにする。
+# リポジトリには台本・音声ツール・Claude 設定などサイト以外のファイルがあり、
+# これがないと manabase-trial.vercel.app/CLAUDE.md などで誰でも読めてしまう。
+/*
+!/index.html
+!/vercel.json
