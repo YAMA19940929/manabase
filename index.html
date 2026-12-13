@@ -209,6 +209,7 @@ body{background:#f7f8f1}
 .profile-card figure>.profile-yama{mix-blend-mode:normal;padding:9px}
 
 .scenario-heading{font-size:1rem;color:#30614b;margin:0}
+.scenario-note{font-size:.92rem;color:#4a5a52;margin:4px 0 0}
 .scenario-question{font-size:1.06rem;font-weight:750}
 .scenario-choices{display:grid;gap:6px}
 .scenario-choices button{text-align:left}
@@ -533,6 +534,8 @@ document.addEventListener('click', function(e) {
     return credit;
   }
 
+  const isLife = id => activities.life.some(([key]) => key === id);
+
   function makeActivity(container, data) {
     const [id, title, prompt, build] = data;
     const item = node('details', '', 'trial-card');
@@ -549,7 +552,7 @@ document.addEventListener('click', function(e) {
       workspace.replaceChildren();
       result.replaceChildren();
       build(workspace, (success, message, explanation, title) => {
-        feedback(result, title || (success ? 'できた！' : 'もう一度試そう'), message, explanation, success);
+        feedback(result, title || (success ? (isLife(id) ? '体験完了' : 'できた！') : 'もう一度試そう'), message, explanation, success);
         if (success) finish(id);
       }, id);
     }
@@ -644,6 +647,7 @@ document.addEventListener('click', function(e) {
     return (box, done, id) => {
       let current = 0;
       let correct = 0;
+      const adult = isLife(id);
       const sourceLink = ([label, url]) => {
         const link = node('a', label, 'scenario-source');
         link.href = url;
@@ -682,7 +686,9 @@ document.addEventListener('click', function(e) {
             if (last) {
               next.disabled = true;
               const all = correct === questions.length;
-              done(true, `${questions.length}問中${correct}問、1回目で正解。理由まで確認できました。`, all ? 'ぜんぶ1回目で正解！ ほかの体験にも挑戦してみよう。' : 'もう一度取り組むときは「最初から」で再挑戦できます。', all ? 'できた！' : '最後までやりきった！');
+              done(true, `${questions.length}問中${correct}問、1回目で正解。理由まで確認できました。`,
+                all ? (adult ? 'すべて初回で正解しました。別の体験にも挑戦できます。' : 'ぜんぶ1回目で正解！ ほかの体験にも挑戦してみよう。') : 'もう一度取り組むときは「最初から」で再挑戦できます。',
+                adult ? (all ? '全問正解' : '体験完了') : (all ? 'できた！' : '最後までやりきった！'));
               box.closest('.trial-body').querySelector('.result-title')?.scrollIntoView({block:'nearest'});
             } else {
               current++;
@@ -707,7 +713,7 @@ document.addEventListener('click', function(e) {
             mark(control, 'wrong');
             controls.forEach(other => { if (!other.dataset.result) other.disabled = true; });
             feedback.replaceChildren(
-              node('strong', '❌ ざんねん、ちがうよ', 'scenario-verdict is-wrong'),
+              node('strong', adult ? '❌ 今回は不正解です。' : '❌ ざんねん、ちがうよ', 'scenario-verdict is-wrong'),
               node('p', 'あなたの答え：' + option)
             );
             const actions = node('div', '', 'scenario-actions');
@@ -725,6 +731,7 @@ document.addEventListener('click', function(e) {
         choices.append(...controls);
         heading.tabIndex = -1;
         box.replaceChildren(heading);
+        if (current === 0) box.append(node('p', '選び直せます。成績は最初の回答で集計します。', 'scenario-note'));
         if (photo) box.append(travelFigure(photo));
         if (clue) box.append(clueFigure(clue));
         box.append(question, choices, feedback);
@@ -748,7 +755,7 @@ document.addEventListener('click', function(e) {
       ['quest-logic', 'QUEST 002｜直感にだまされる論理クイズ', 'まず直感で予想してから、前の状態に戻したり、式で確かめたりしてみよう。', scenarios([
         ['水草が覆う面積は毎日2倍。30日目に池全体を覆いました。ちょうど半分を覆っていたのは何日目？',
           ['15日目','28日目','29日目'],2,
-          '1日で2倍なら、1日戻ると半分。30日目から1日戻した29日目だよ。15日目になるのは、毎日同じ面積ずつ増える場合。'],
+          '1日で2倍なら、1日戻ると半分。30日目の前日なので29日目です。'],
         ['ノートとペンは合わせて1,100円。ノートはペンより1,000円高い。ペンは何円？',
           ['50円','100円','150円'],0,
           'ペンが100円ならノートは1,100円で、合計は1,200円。合計から価格差の1,000円を引いた100円がペン2本分だから、1本は50円。']
