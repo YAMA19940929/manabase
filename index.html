@@ -214,6 +214,14 @@ body{background:#f7f8f1}
 .scenario-choices button{text-align:left}
 .scenario-feedback:not(:empty){background:#ecf5e8;padding:12px 16px;border-radius:12px;margin-top:14px}
 .scenario-feedback p{margin:4px 0}
+.scenario-choices button[data-result]{opacity:1}
+.scenario-choices button[data-result="correct"]{background:#e1f3df;border-color:#2e8b57;color:#14532d}
+.scenario-choices button[data-result="wrong"]{background:#fdecea;border-color:#c0392b;color:#7b1d14}
+.scenario-verdict{display:block;font-size:1.05rem}
+.scenario-verdict.is-correct{color:#14532d}
+.scenario-verdict.is-wrong{color:#a5281b}
+.scenario-answer{font-weight:750}
+.scenario-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .scenario-source{display:block;width:fit-content;margin:8px 0;color:#176548;text-underline-offset:3px}
 
 .clue-figure,.travel-figure{margin:12px 0 18px}
@@ -540,8 +548,8 @@ document.addEventListener('click', function(e) {
     function start() {
       workspace.replaceChildren();
       result.replaceChildren();
-      build(workspace, (success, message, explanation) => {
-        feedback(result, success ? 'できた！' : 'もう一度試そう', message, explanation, success);
+      build(workspace, (success, message, explanation, title) => {
+        feedback(result, title || (success ? 'できた！' : 'もう一度試そう'), message, explanation, success);
         if (success) finish(id);
       }, id);
     }
@@ -652,18 +660,29 @@ document.addEventListener('click', function(e) {
         const choices = node('div', '', 'scenario-choices');
         const feedback = node('div', '', 'scenario-feedback');
         feedback.setAttribute('aria-live', 'polite');
-        const controls = options.map((option, i) => button(option, () => {
+        let firstTry = true;
+        const mark = (control, result) => {
+          control.dataset.result = result;
+          control.textContent = (result === 'correct' ? '✓ ' : '✗ ') + control.textContent;
+        };
+        const reveal = matched => {
           controls.forEach(control => { control.disabled = true; });
-          const matched = i === answer;
-          if (matched) correct++;
-          feedback.append(node('strong', matched ? '正解' : 'この場面での答え'), node('p', options[answer]), node('p', explanation));
+          if (!matched) mark(controls[answer], 'correct');
+          feedback.replaceChildren();
+          if (matched) {
+            feedback.append(node('strong', '⭕ 正解！', 'scenario-verdict is-correct'));
+          } else {
+            feedback.append(node('strong', '正しい答え', 'scenario-verdict'), node('p', options[answer], 'scenario-answer'));
+          }
+          feedback.append(node('p', explanation));
           if (source || reference) feedback.append(sourceLink(source || reference));
           if (photo) feedback.append(photoCredits(photo));
           const last = current === questions.length - 1;
           const next = button(last ? '結果をまとめる' : '次の場面へ', () => {
             if (last) {
               next.disabled = true;
-              done(true, `${questions.length}問中${correct}問正解。理由まで確認できました。`, 'もう一度取り組むときは「最初から」で再挑戦できます。');
+              const all = correct === questions.length;
+              done(true, `${questions.length}問中${correct}問、1回目で正解。理由まで確認できました。`, all ? 'ぜんぶ1回目で正解！ ほかの体験にも挑戦してみよう。' : 'もう一度取り組むときは「最初から」で再挑戦できます。', all ? 'できた！' : '最後までやりきった！');
               box.closest('.trial-body').querySelector('.result-title')?.scrollIntoView({block:'nearest'});
             } else {
               current++;
@@ -673,7 +692,36 @@ document.addEventListener('click', function(e) {
           });
           feedback.append(next);
           next.focus();
-        }));
+        };
+        const controls = options.map((option, i) => {
+          const control = button(option, () => {
+            const matched = i === answer;
+            if (matched && firstTry) correct++;
+            firstTry = false;
+            if (matched) {
+              mark(control, 'correct');
+              reveal(true);
+              return;
+            }
+            control.disabled = true;
+            mark(control, 'wrong');
+            controls.forEach(other => { if (!other.dataset.result) other.disabled = true; });
+            feedback.replaceChildren(
+              node('strong', '❌ ざんねん、ちがうよ', 'scenario-verdict is-wrong'),
+              node('p', 'あなたの答え：' + option)
+            );
+            const actions = node('div', '', 'scenario-actions');
+            const again = button('もう一度選ぶ', () => {
+              controls.forEach(other => { if (!other.dataset.result) other.disabled = false; });
+              feedback.replaceChildren();
+              controls.find(other => !other.disabled)?.focus();
+            });
+            actions.append(again, button('答えと解説を見る', () => reveal(false)));
+            feedback.append(actions);
+            again.focus();
+          });
+          return control;
+        });
         choices.append(...controls);
         heading.tabIndex = -1;
         box.replaceChildren(heading);
